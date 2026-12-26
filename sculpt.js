@@ -34,7 +34,7 @@ export class Sculpt{
     for(const q of this.sub){const e=-this.dp(q,x,y,z),k=q.k,h=Math.max(k-Math.abs(d-e),0)/k;d=Math.max(d,e)+h*h*k*.25}
     return d}
   build(){
-    const h=this.h,lo=[9,9,9],hi=[-9,-9,-9];
+    const h=this.h*=LOW&&this.h>.01?1.25:1,lo=[9,9,9],hi=[-9,-9,-9];
     for(const q of this.pr)for(let i=0;i<3;i++)for(const [c,r] of q.s?[[q.a,q.s[i]]]:[[q.a,q.r1],[q.c,q.r2]]){lo[i]=Math.min(lo[i],c[i]-r-.1);hi[i]=Math.max(hi[i],c[i]+r+.1)}
     const B=4,n=lo.map((l,i)=>Math.ceil((hi[i]-l)/h/B)*B+1),[nx,ny,nz]=n,f=new Float32Array(nx*ny*nz).fill(1),id=(i,j,k)=>i+nx*(j+ny*k);
     const act=[];
@@ -67,6 +67,8 @@ export class Sculpt{
     A('position',P,3);A('normal',N,3);A('color',K,3);A('mx',M,3);A('skinWeight',SW,4);G.setAttribute('skinIndex',new T.Uint16BufferAttribute(SI,4));G.setIndex(I);G.computeBoundingSphere();
     this.geo=G;this.pr.length&&(this.pr=this.pr);return this}
 }
+// headsets and phones get lighter shaders so the frame rate stays high
+export const LOW=/OculusBrowser|Quest|Pico|Android|iPhone|iPad/i.test(navigator.userAgent)||/[?&]low/.test(location.search);
 export const uT={value:0};
 export const GAL=`uniform float uT;float gh(vec3 p){p=fract(p*vec3(.1031,.103,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 float gn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -80,17 +82,21 @@ export function skinMat(fur='#ffffff'){
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 mx;varying vec3 vMx;varying vec3 vRP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMx=mx;vRP=position;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMx;varying vec3 vRP;uniform vec3 uFur,uAmb,uDir;uniform float uInf,uBl,uSp;'+GAL+NOISE)
     .replace('#include <color_fragment>',`#include <color_fragment>
-      float nf=n3(vRP*vec3(150.,30.,110.))*.6+n3(vRP*vec3(70.,16.,60.))*.4,ns=n3(vRP*16.)*.6+n3(vRP*47.)*.4;
-      diffuseColor.rgb*=mix(vec3(.72+.55*ns),mix(uFur,vec3(1.,.62,.13),step(1.5,uSp))*(.66+.68*nf),vMx.z);float isG=(1.-step(1.5,uSp))*step(.5,uSp)*vMx.z,isAu=step(1.5,uSp)*vMx.z;diffuseColor.rgb*=1.-.92*isG;
-      float bl=uBl<=0.?0.:smoothstep(.0,.07,n3(vRP*13.+3.)*.65+n3(vRP*37.)*.35-(.78-uBl*.5))*step(vMx.y,.1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.006,.01),bl*.93);`)
+      ${LOW?'float nf=n3(vRP*vec3(120.,26.,90.)),ns=n3(vRP*22.);':'float nf=n3(vRP*vec3(150.,30.,110.))*.6+n3(vRP*vec3(70.,16.,60.))*.4,ns=n3(vRP*16.)*.6+n3(vRP*47.)*.4;'}
+      float isG=step(.5,uSp)*(1.-step(1.5,uSp))*vMx.z,isAu=step(1.5,uSp)*(1.-step(2.5,uSp))*vMx.z,isS=step(2.5,uSp)*(1.-step(3.5,uSp))*vMx.z,isK=step(3.5,uSp)*vMx.z;vec3 fc=mix(uFur,vec3(1.,.62,.13),isAu);
+      if(isS>0.){float ax=abs(vRP.x),bd=step(.33,vRP.y)*(1.-step(.945,vRP.y))+step(.27,ax)*(1.-step(.945,vRP.y));bd=min(bd,1.);vec3 q=vec3(.72,.025,.035);float w=smoothstep(.335,.325,vRP.y)*step(.27,ax)+smoothstep(.03,.024,ax)*step(.1,vRP.z)+smoothstep(.395,.385,vRP.y)*(1.-step(.27,ax));q=mix(q,vec3(1.,.97,.93),min(w,1.));float be=smoothstep(.035,.03,abs(vRP.y-.545))*(1.-step(.29,ax));q=mix(q,vec3(.03),be);fc=mix(fc,q,bd);isS*=bd;}
+      if(isK>0.)fc=mix(vec3(.05,.042,.04),vec3(.17,.125,.1),smoothstep(.55,.85,nf));
+      diffuseColor.rgb*=mix(vec3(.72+.55*ns),fc*(.66+.68*nf),vMx.z);diffuseColor.rgb*=1.-.92*isG;diffuseColor.rgb*=1.-.62*step(3.5,uSp)*(1.-vMx.z);
+      float bl=0.;if(uBl>0.){bl=smoothstep(.0,.07,n3(vRP*13.+3.)*.65+n3(vRP*37.)*.35-(.78-uBl*.5))*step(vMx.y,.1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.006,.01),bl*.93);}`)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(vMx.x+(ns-.5)*.25,.05,1.);roughnessFactor=mix(mix(roughnessFactor,.24,isAu),.12,bl);')
     .replace('#include <emissivemap_fragment>',`
-      normal=normalize(normal+(vec3(n3(vRP*90.),n3(vRP*90.+7.),n3(vRP*90.+13.))-.5)*mix(.2,.45,vMx.z*(1.-.7*isAu))*step(.12,vMx.x));
+      ${LOW?'normal=normalize(normal+(nf-.5)*.3*vMx.z);':`normal=normalize(normal+(vec3(n3(vRP*90.),n3(vRP*90.+7.),n3(vRP*90.+13.))-.5)*mix(.2,.45,vMx.z*(1.-.7*isAu))*step(.12,vMx.x));`}
       float wl=.5+.5*dot(normal,normalize((viewMatrix*vec4(uDir,0.)).xyz)),fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-      totalEmissiveRadiance+=diffuseColor.rgb*uAmb*(.18+.95*wl*wl)+uAmb*fr*.3+diffuseColor.rgb*vMx.y*2.5+isG*(1.-bl)*(galaxy(vRP*1.6)+fr*vec3(.3,.6,1.))+isAu*(1.-bl)*vec3(1.,.6,.15)*(fr*.7+pow(max(dot(normal,normalize(vec3(.3,.7,.6))),0.),14.)*.9);
-      float cr=smoothstep(.07,.0,abs(n3(vRP*11.)-.5));totalEmissiveRadiance+=uInf*vMx.z*(cr*vec3(.75,1.5,.1)+fr*vec3(.25,.5,.03));`)};
+      totalEmissiveRadiance+=diffuseColor.rgb*uAmb*(.18+.95*wl*wl)+uAmb*fr*.3+diffuseColor.rgb*vMx.y*2.5+isAu*(1.-bl)*vec3(1.,.6,.15)*(fr*.7+pow(max(dot(normal,normalize(vec3(.3,.7,.6))),0.),14.)*.9);
+      if(isG>0.)totalEmissiveRadiance+=isG*(1.-bl)*(galaxy(vRP*1.6)+fr*vec3(.3,.6,1.));
+      if(uInf>0.||isK>0.){float cr=smoothstep(.07,.0,abs(n3(vRP*11.)-.5));totalEmissiveRadiance+=uInf*vMx.z*(cr*vec3(.75,1.5,.1)+fr*vec3(.25,.5,.03))+isK*(1.-bl)*(smoothstep(.035,.0,abs(n3(vRP*9.)-.5))*vec3(1.5,.24,.03)*(.7+.3*sin(uT*2.+vRP.y*9.))+fr*vec3(.3,.05,.02));}`)};
   m.customProgramCacheKey=()=>'skin';return m}
-const q1=new T.Quaternion(),q2=new T.Quaternion(),a1=V(),a2=V(),a3=V(),a4=V(),a5=V(),m1=new T.Matrix4();
+const b1=V(),b2=V(),b3=V(),m2=new T.Matrix4(),q1=new T.Quaternion(),q2=new T.Quaternion(),a1=V(),a2=V(),a3=V(),a4=V(),a5=V(),m1=new T.Matrix4();
 export class Creature{ // instance of a Sculpt with procedural limb animation
   constructor(S,fur){this.S=S;this.root=new T.Group();this.b={};const bs=S.bones.map(o=>{const b=new T.Bone();const p=o.par?S.bones[S.ix[o.par]].p:[0,0,0];b.position.set(o.p[0]-p[0],o.p[1]-p[1],o.p[2]-p[2]);b.userData.r=b.position.clone();this.b[o.n]=b;return b});
     S.bones.forEach((o,i)=>o.par?bs[S.ix[o.par]].add(bs[i]):this.root.add(bs[i]));
@@ -101,6 +107,10 @@ export class Creature{ // instance of a Sculpt with procedural limb animation
   solve(l,t){m1.copy(this.root.matrixWorld).invert();const A=l.U.getWorldPosition(a1).applyMatrix4(m1),d=a2.subVectors(t,A);let D=d.length();const mx=(l.l1+l.l2)*.995;if(D>mx){D=mx}if(D<Math.abs(l.l1-l.l2)+.02)D=Math.abs(l.l1-l.l2)+.02;d.normalize();
     const T1=A.clone().addScaledVector(d,D),x=(l.l1*l.l1-l.l2*l.l2+D*D)/(2*D),y=Math.sqrt(Math.max(l.l1*l.l1-x*x,0));a3.copy(l.pole).addScaledVector(d,-l.pole.dot(d)).normalize();
     const k=A.clone().addScaledVector(d,x).addScaledVector(a3,y);this.aim(l.U,l.d1,A,k);this.aim(l.W,l.d2,k,T1)}
+  // place a hand: palm at world point p, fingers along F, palm facing N, fingers curled 0..1
+  palm(i,p,F,N,curl=0){const n=i?'R':'L',l=this.L[i],h=this.b['ha'+n],s=this.root.scale.x;b2.copy(F).normalize().negate();b3.copy(N).addScaledVector(b2,-N.dot(b2));if(b3.lengthSq()<1e-4)b3.set(b2.y,b2.z,b2.x).cross(b2);b3.normalize().negate();b1.crossVectors(b2,b3);
+    a4.copy(p).addScaledVector(b2,.075*HS*s).addScaledVector(b3,.01*s).applyMatrix4(m2.copy(this.root.matrixWorld).invert());this.solve(l,a4);q2.setFromRotationMatrix(m1.makeBasis(b1,b2,b3));h.parent.getWorldQuaternion(q1);h.quaternion.copy(q1.invert().multiply(q2));this.curl(n,curl)}
+  curl(n,c){for(const [k,a] of [['f1',1.15],['g1',1.35],['f2',1.15],['g2',1.35]]){const b=this.b[k+n];if(b)b.rotation.x=.08+c*a}const t=this.b['th'+n];if(t)t.rotation.set(c*.7,0,(n==='L'?-1:1)*c*-.5)}
   anim(dt,sp,o={}){const S=this.S,st=S.stride||.5,c=Math.min(sp/2,1);this.ph+=dt*(sp/st*2.6+.0001);this.t=(this.t||Math.random()*9)+dt;const t=this.t,b=this.b,atk=o.atk||0;
     const body=b.hips||b.body;body.position.copy(body.userData.r);body.position.y+=Math.sin(t*1.7)*.012+Math.abs(Math.sin(this.ph))*.05*c+(o.lift||0);body.rotation.set((o.lean||0)*c+(S.fly?Math.sin(t)*.08:0),0,Math.sin(this.ph)*.05*c);
     if(b.chest)b.chest.rotation.set(-atk*.25+Math.sin(t*1.7)*.02,Math.sin(this.ph)*.1*c,0);if(b.chest&&o.slump)b.chest.rotation.x+=o.slump;
@@ -115,15 +125,16 @@ export class Creature{ // instance of a Sculpt with procedural limb animation
   dispose(){this.root.removeFromParent();this.mat.dispose();this.mesh.skeleton.dispose()}
 }
 const LR=f=>{f(-1,'L',0);f(1,'R',.5)};
-function hand(s,x,n,K2){ // three-digit climbing hand: leathery back, soft pads, thick nails, fur cuff
-  const H=(o,d,q)=>[x*(.36+o),.215-d*.975+q*.2,.135+d*.2+q*.975],b='ha'+n,PAD='#c9856b',KN='#94695c';
-  s.p('la'+n,H(0,-.05,0),H(0,.03,0),.05,.046,K2,.03).e(b,H(0,.075,0),[.064,.07,.04],K2,.03).e(b,H(-.03,.05,-.012),[.034,.045,.036],K2,.02);
-  s.e(b,H(.026,.1,-.03),[.03,.03,.02],PAD,.012).e(b,H(-.024,.105,-.03),[.028,.028,.02],PAD,.012).e(b,H(.012,.05,-.032),[.034,.03,.018],PAD,.012);
-  [[.034,.13,.0,1.03,.1],[-.03,.133,.0,1.0,-.06]].forEach(([o,d,q,L,sp])=>{let p=[o,d,q],a=.12;[[.058,.0275,.026],[.046,.0255,.0235],[.034,.0235,.0195]].forEach(([l,r1,r2],i)=>{const e=[p[0]+sp*l,p[1]+Math.cos(a)*l*L,p[2]-Math.sin(a)*l*L];
-      s.p(b,H(...p),H(...e),r1,r2,K2,.007).e(b,H(p[0],p[1],p[2]+r1*.55),[.021,.017,.016],KN,.008).e(b,H((p[0]+e[0])/2,(p[1]+e[1])/2,(p[2]+e[2])/2-r1*.55),[.018,l*.42,.013],PAD,.006);
-      if(i===2){const g=new T.SphereGeometry(1,14,10);g.scale(.0145,.021,.008).rotateX(-a*.6).translate(...H(e[0],e[1]-.001,e[2]+r2*.8));s.add(b,g,'#1d1413',.18)}p=e;a+=.3})});
-  {let p=[-.052,.045,-.004];[[-.05,.04,-.012,.027,.025],[-.022,.046,-.02,.0245,.0195]].forEach(([dx,dy,dz,r1,r2],i)=>{const e=[p[0]+dx,p[1]+dy,p[2]+dz];s.p(b,H(...p),H(...e),r1,r2,K2,.01).e(b,H(p[0],p[1],p[2]+r1*.5),[.02,.017,.016],KN,.008).e(b,H((p[0]+e[0])/2,(p[1]+e[1])/2,(p[2]+e[2])/2-r1*.5),[.017,.019,.013],PAD,.006);if(i){const g=new T.SphereGeometry(1,14,10);g.scale(.014,.02,.008).translate(...H(e[0],e[1],e[2]+r2*.8));s.add(b,g,'#1d1413',.18)}p=e})}
-  for(let i=0;i<9;i++){const a=i/9*6.283,c=Math.cos(a),q=Math.sin(a);s.p('la'+n,H(c*.05,-.075,q*.05),H(c*.068,-.012+(i%3)*.012,q*.066),.021,.007,i%2?'#e8e8e8':'#9a9a9a',.02,1)}}
+const HS=.8;
+function hand(s,x,n,K2){ // two thick fingers and a thumb, each on its own bones so the hand can grip
+  const z=HS,H=(o,d,q)=>[x*(.36+o*z),.215-d*.975*z+q*.2*z,.135+d*.2*z+q*.975*z],b='ha'+n,PAD='#a9705c';
+  s.bone('f1'+n,H(-.03,.128,0),b).bone('g1'+n,H(-.034,.185,-.008),'f1'+n).bone('f2'+n,H(.034,.124,0),b).bone('g2'+n,H(.04,.18,-.008),'f2'+n).bone('th'+n,H(-.05,.045,-.006),b);
+  s.p('la'+n,H(0,-.06,0),H(0,.02,0),.05*z,.043*z,K2,.03).p(b,H(-.006,.03,0),H(-.004,.1,-.002),.047*z,.05*z,K2,.03).e(b,H(.028,.09,0),[.034*z,.046*z,.028*z],K2,.03).e(b,H(-.034,.075,-.004),[.03*z,.045*z,.03*z],K2,.03);
+  s.e(b,H(0,.088,-.03),[.04*z,.034*z,.016*z],PAD,.016);
+  [['1',-.03,.128,-.05,1.04,.031],['2',.034,.124,.09,.97,.0325]].forEach(([k,o,d,sp,L,r])=>{let p=[o,d,0],a=.1;[[.058,r,r*.95,'f'],[.044,r*.95,r*.9,'g'],[.03,r*.9,r*.78,'g']].forEach(([l,r1,r2,bn],i)=>{const e=[p[0]+sp*l,p[1]+Math.cos(a)*l*L,p[2]-Math.sin(a)*l*L],B=bn+k+n;s.p(B,H(...p),H(...e),r1*z,r2*z,K2,.012);if(i===2){s.e(B,H(e[0],e[1],e[2]-r2*.62),[.017*z,.021*z,.012*z],PAD,.008);
+      const g=new T.SphereGeometry(1,16,12);g.scale(.0165*z,.021*z,.0075*z).rotateX(-a*.6).translate(...H(e[0],e[1]+.004,e[2]+r2*.86));s.add(B,g,'#241815',.3)}p=e;a+=.16})});
+  {const a=[-.05,.045,-.006],m=[-.094,.078,-.018],e=[-.112,.12,-.026];s.p('th'+n,H(...a),H(...m),.031*z,.029*z,K2,.016).p('th'+n,H(...m),H(...e),.029*z,.024*z,K2,.012).e('th'+n,H(e[0]+.004,e[1],e[2]-.017),[.015*z,.019*z,.011*z],PAD,.008);const g=new T.SphereGeometry(1,16,12);g.scale(.015*z,.019*z,.0075*z).translate(...H(e[0],e[1]+.004,e[2]+.0205));s.add('th'+n,g,'#241815',.3)}
+  for(let i=0;i<11;i++){const a=i/11*6.283,c=Math.cos(a),q=Math.sin(a);s.p('la'+n,H(c*.045,-.085,q*.045),H(c*.062,-.022+(i%3)*.013,q*.06),.021*z,.007,i%2?'#e8e8e8':'#b4b4b4',.024,1)}}
 function ape(part){ // original "Moko": tufted ears, heart mask, no legs, balances on a coiled ringed tail
   const s=new Sculpt({h:part==='arms'?.0095:part?.0145:.019,rough:.72,mr:.6}),F='#e8e8e8',D='#9a9a9a',K='#caa58a',K2='#5b4340',f=1;
   s.bone('hips',[0,.46,-.04]).bone('chest',[0,.7,.03],'hips').bone('head',[0,.98,.14],'chest');
@@ -138,7 +149,7 @@ function ape(part){ // original "Moko": tufted ears, heart mask, no legs, balanc
     LR(x=>s.add('head',new T.SphereGeometry(1,10,8).scale(.0075,.0055,.005).translate(x*.012,1.046,.343),'#160908',.3));
     [0,1,2,3].forEach(i=>s.p('head',[0,1.2-i*.035,.15-i*.06],[0,1.31-i*.05,.05-i*.08],.05,.014,D,.05,f));
     LR(x=>{s.e('head',[x*.168,1.08,.1],[.03,.062,.052],F,.03,f).e('head',[x*.186,1.078,.12],[.018,.042,.034],K,.012).p('head',[x*.17,1.125,.085],[x*.24,1.225,.03],.03,.01,D,.03,f).p('head',[x*.115,.97,.17],[x*.155,.87,.17],.055,.018,D,.05,f).p('head',[x*.06,.93,.2],[x*.05,.86,.24],.04,.014,D,.04,f);s.eye2('head',[x*.057,1.088,.272],.0335,x,'#8a6450')})}
-  if(part!=='head')LR((x,n)=>{s.p('ua'+n,[x*.23,.86,.05],[x*.36,.54,0],.1,.07,F,.07,f).p('la'+n,[x*.36,.54,0],[x*.36,.38,.06],.07,.082,F,.05,f).p('la'+n,[x*.36,.38,.06],[x*.36,.26,.115],.08,.055,F,.04,f).p('la'+n,[x*.38,.48,-.05],[x*.4,.36,-.01],.05,.02,D,.04,f);hand(s,x,n,K2)});
+  if(part!=='head')LR((x,n)=>{const k=part==='arms'?.8:1;s.p('ua'+n,[x*.23,.86,.05],[x*.36,.54,0],part==='arms'?.062:.1,part==='arms'?.056:.068,F,part==='arms'?.02:.07,f).p('la'+n,[x*.36,.54,0],[x*.36,.38,.06],.068*k,.07*k,F,.05,f).p('la'+n,[x*.36,.38,.06],[x*.36,.26,.115],.07*k,.046,F,.04,f).p('la'+n,[x*.38,.48,-.05],[x*.4,.36,-.01],.05,.02,D,.04,f);hand(s,x,n,K2)});
   if(!part)LR((x,n,p)=>s.limb('ua'+n,'la'+n,[x*.36,.215,.135],{ph:p,front:1,pole:[x*.6,0,-1]}));
   if(part==='arms')LR((x,n,p)=>s.limb('ua'+n,'la'+n,[x*.36,.215,.135],{ph:p,pole:[x*.8,-.6,-.4]}));
   s.stride=.85;return s.build()}

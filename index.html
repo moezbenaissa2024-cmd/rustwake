@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Rustwake</title>
-<meta name="claude:search" content="Rustwake is an original multiplayer ape horror game set in an abandoned facility. Swing along with your arms in VR, or use keyboard, mouse or touch. Pick modes from posters in the lobby: spore tag, night shift survival, be the monster, PvP bolt fights and a gory revolver table. Everyone with the page open plays together, with bots filling in. Earn scrap to buy cosmetics and bundles in the mall, including galaxy items.">
+<meta name="claude:search" content="Rustwake is an original multiplayer ape horror game set in an abandoned facility. Swing along with your arms in VR, or use keyboard, mouse or touch. Pick modes from posters in the lobby: spore tag, night shift survival, be the monster, PvP revolver fights and a gory roulette table. Leave any game from a menu. Everyone with the page open plays together, with bots filling in. The Christmas update adds Santa and Krampus bundles to a snowy mall, next to galaxy items.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Barlow:wght@400;600&display=swap">
 <style>
@@ -40,25 +40,26 @@ h1{font:900 clamp(52px,11vw,112px)/.9 var(--big);margin:0;text-shadow:0 6px 0 #1
 #hp{position:absolute;left:16px;bottom:18px;width:min(240px,45vw);height:14px;border-radius:9px;background:#000a;overflow:hidden}#hp i{display:block;height:100%;background:var(--rust);width:100%}
 #red{position:absolute;inset:0;opacity:0;background:radial-gradient(circle,#7a000055 20%,#5a0000f0 100%)}#lens{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 #keys{position:absolute;right:16px;top:14px;font-size:14px;text-align:right}
-#touch{display:none}
-@media(pointer:coarse){#keys{display:none}.play #touch{display:block}}
+#lv{position:absolute;left:16px;bottom:46px;pointer-events:auto;background:#160a05cc;color:var(--bone);border:2px solid #8d5a36}#lv[hidden]{display:none}
+#touch{display:none}.scare :is(#msg,#x,#obj,#lv,#hp,#keys){visibility:hidden}
+@media(pointer:coarse){#lv{bottom:auto;top:84px}#keys{display:none}.play #touch{display:block}}
 #touch button{position:fixed;width:68px;height:68px;padding:0;border-radius:50%;background:#e2582acc;font-size:14px;touch-action:none}
 #stick{position:fixed;left:22px;bottom:46px;width:120px;height:120px;border-radius:50%;background:#f3e6cf22;border:2px solid #f3e6cf66;touch-action:none}
 #stick i{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:#f3e6cfaa}
 @media(prefers-reduced-motion:reduce){#eyes,#lids{animation:none}.door{transition:none}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="hud"><canvas id="lens" width="960" height="540"></canvas><div id="red"></div><div id="obj"></div><div id="msg" role="status"></div><div id="x"></div><div id="hp"><i></i></div>
-<div id="keys">WASD move · Space jump, hold at a wall to climb<br>Click hit, shoot or press screens · C wardrobe · Esc pause</div></div>
+<div id="hud"><canvas id="lens" width="960" height="540"></canvas><div id="red"></div><div id="obj"></div><div id="msg" role="status"></div><div id="x"></div><button id="lv" hidden>Leave game</button><div id="hp"><i></i></div>
+<div id="keys">WASD move · Space jump, hold at a wall to climb<br>Click hit, shoot or press screens · C wardrobe · L leave · Esc pause</div></div>
 <div id="touch"><div id="stick"><i></i></div><button id="bj" style="right:22px;bottom:46px">Jump</button><button id="bf" style="right:100px;bottom:96px">Hit</button><button id="bm" style="right:22px;bottom:134px">Wear</button><button id="bq" style="right:16px;top:12px;width:66px;height:44px;border-radius:12px">Pause</button></div>
 <div id="lift"><div id="shade"></div><div class="door" id="dl"></div><div class="door" id="dr"></div>
 <div id="load"><p style="font:900 clamp(44px,9vw,84px)/.9 var(--big);margin:0">Rustwake</p>
 <div id="port" role="img" aria-label="A lift window with an ape looking out"><svg viewBox="-60 -60 120 120"><path d="M-34 60C-38 20-34-6-24-18L-46-40-28-32C-16-44 16-44 28-32L46-40 24-18C34-6 38 20 34 60Z" fill="#0b0604"/><path d="M-6-40-2-56 2-41 8-52 8-39Z" fill="#0b0604"/><g id="eyes"><g id="lids"><circle cx="-11" cy="-6" r="7.5" fill="#f0e2c4"/><circle cx="11" cy="-6" r="7.5" fill="#f0e2c4"/><circle cx="-11" cy="-6" r="4.6" fill="#e2872a"/><circle cx="11" cy="-6" r="4.6" fill="#e2872a"/><circle cx="-11" cy="-6" r="2.2"/><circle cx="11" cy="-6" r="2.2"/></g></g></svg></div>
 <p id="stat">Going down…</p><p id="tip"></p></div>
-<div id="panel"><h1>Rustwake</h1><p id="sub" style="margin:0">Swing through the facility, shop the mall, keep your head.</p>
+<div id="panel"><h1>Rustwake</h1><p id="sub" style="margin:0">Christmas update: Santa and Krampus have moved into the mall.</p>
 <div id="row"><button id="go" disabled>Enter</button><button id="vr" disabled>Checking VR…</button><button id="lob" hidden>Back to lobby</button><span id="who" hidden></span></div>
-<dl><dt>Move</dt><dd>WASD and mouse. Space jumps; hold it at a wall to climb, let go to kick off</dd><dt>Act</dt><dd>Click to hit, shoot and press screens. C opens your wardrobe</dd><dt>In VR</dt><dd>Push off floors and walls with your hands. Point and pull a trigger to press screens or shoot. Right stick turns, X opens your wardrobe</dd></dl>
-<div id="opts"><label><input type="checkbox" id="gore" checked>Gore</label><label><input type="checkbox" id="snd" checked>Sound</label><span id="net">Looking for players…</span><span id="cw" hidden><input id="code" aria-label="Room code" placeholder="Room code" maxlength="16"> <button id="join">Join</button></span></div><span id="vrs"></span></div></div>
+<dl><dt>Move</dt><dd>WASD and mouse. Space jumps; hold it at a wall to climb, let go to kick off</dd><dt>Act</dt><dd>Click to hit, shoot and press screens. C opens your wardrobe</dd><dt>Leave</dt><dd>L, or the Leave game button, takes you out of any mode</dd><dt>In VR</dt><dd>Push off floors and walls with your hands. Point and pull a trigger to press screens or shoot. B leaves a game, X opens your wardrobe, right stick turns</dd></dl>
+<div id="opts"><label><input type="checkbox" id="gore" checked>Gore</label><label><input type="checkbox" id="snd" checked>Sound</label><span id="net">Looking for players…</span><span id="cw" hidden><input id="code" aria-label="Room code" placeholder="Room code" maxlength="16"> <button id="join">Join</button></span></div><span id="vrs"></span><small>Some sounds: <a href="https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/" target="_blank" rel="noopener" style="color:#ffb27a">Oculus Audio Pack 01</a> by Oculus VR, LLC, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:#ffb27a">CC BY 4.0</a>, edited</small></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module" src="game.js"></script>
 </body></html>
